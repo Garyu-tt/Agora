@@ -3,6 +3,7 @@ package com.newoether.agora.viewmodel
 import android.content.Context
 import com.newoether.agora.PHONE_USE_SUPPORTED
 import com.newoether.agora.R
+import com.newoether.agora.api.aicore.AICoreProvider
 import com.newoether.agora.api.ProviderRequestInput
 import com.newoether.agora.api.ProviderRequestResolver
 import com.newoether.agora.api.util.prepareMessages
@@ -491,6 +492,7 @@ class GenerationRequestBuilder(
         automationCaller: Boolean = false,
         phoneToolsEnabled: Boolean = true,
     ): Pair<GenerationConfig, GenerationContext> {
+        val isAICore = providerName == AICoreProvider.PROVIDER_NAME
         val lowContextModeEnabled =
             applyLowContextMode &&
                 providerName == Constants.PROVIDER_LOCAL &&
@@ -523,10 +525,10 @@ class GenerationRequestBuilder(
             effectiveSystemPrompt = resolvedSystemPrompt,
             maxContextWindow = ContextBudget.normalize(
                 effectiveSettings.contextWindow ?: settings.maxContextWindow.value
-            ),
-            codeExecutionEnabled = if (lowContextModeEnabled) false
+            ).let { if (isAICore) minOf(it, AICoreProvider.CONTEXT_BUDGET) else it },
+            codeExecutionEnabled = if (lowContextModeEnabled || isAICore) false
             else effectiveSettings.codeExecutionEnabled ?: settings.codeExecutionEnabled.value,
-            googleSearchEnabled = if (lowContextModeEnabled) false
+            googleSearchEnabled = if (lowContextModeEnabled || isAICore) false
             else effectiveSettings.googleSearchEnabled ?: settings.googleSearchEnabled.value,
             thinkingEnabled = effectiveSettings.thinkingEnabled ?: settings.thinkingEnabled.value,
             thinkingLevel = effectiveSettings.thinkingLevel ?: settings.thinkingLevel.value,
@@ -549,10 +551,10 @@ class GenerationRequestBuilder(
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.replayReasoningInHistory.value,
             temperature = effectiveSettings.temperature,
-            maxTokens = effectiveSettings.maxTokens,
-            topP = effectiveSettings.topP,
-            frequencyPenalty = effectiveSettings.frequencyPenalty,
-            presencePenalty = effectiveSettings.presencePenalty,
+            maxTokens = if (isAICore) AICoreProvider.DEFAULT_OUTPUT_TOKENS else effectiveSettings.maxTokens,
+            topP = effectiveSettings.topP.takeUnless { isAICore },
+            frequencyPenalty = effectiveSettings.frequencyPenalty.takeUnless { isAICore },
+            presencePenalty = effectiveSettings.presencePenalty.takeUnless { isAICore },
             phoneMaxScreenshots = phoneConfig.maxScreenshots,
         )
         val enabledModelIds = settings.enabledModels.value.toSet()
@@ -600,7 +602,7 @@ class GenerationRequestBuilder(
                 settings.customProviders.value.firstOrNull { it.name == imageGenProvider || it.ownsIdentity(imageGenProvider) }?.protocol?.wireValue
                     ?: when (imageGenProvider) {
                         Constants.PROVIDER_GOOGLE -> "google"
-                        Constants.PROVIDER_LOCAL, Constants.PROVIDER_ANTHROPIC -> "unsupported"
+                        Constants.PROVIDER_LOCAL, Constants.PROVIDER_ANTHROPIC, AICoreProvider.PROVIDER_NAME -> "unsupported"
                         else -> "openai"
                     }
             } ?: "openai",
@@ -616,7 +618,7 @@ class GenerationRequestBuilder(
             // Keyed on THIS generation's model, not the UI's currently-selected one — a queued
             // or parallel-conversation generation must not inherit another conversation's model.
             imageTranscriptionEnabled =
-                settings.imageTranscriptionEnabled.value &&
+                !isAICore && settings.imageTranscriptionEnabled.value &&
                     settings.imageTranscriptionEnabledModels.value.contains(modelId),
             imageTranscriptionModel = transcriptionModel,
             imageTranscriptionBatchSize = settings.imageTranscriptionBatchSize.value,
