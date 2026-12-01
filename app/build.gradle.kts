@@ -75,7 +75,12 @@ android {
             }
         }
         release {
-            signingConfig = releaseSigning
+            // Opt-in preview APK can coexist with upstream Agora; use the debug key.
+            if (providers.gradleProperty("gminiPreview").orNull == "true") {
+                applicationIdSuffix = ".gminidot"
+                versionNameSuffix = "-gmini-preview"
+            }
+            signingConfig = if (providers.gradleProperty("gminiPreview").orNull == "true") signingConfigs.getByName("debug") else releaseSigning
             // R8 shrinks and optimizes release code; keep rules live in proguard-rules.pro.
             isMinifyEnabled = true
             proguardFiles(
