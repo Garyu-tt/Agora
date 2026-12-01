@@ -17,6 +17,15 @@ class AICoreProviderTest {
         assertFalse(CustomProviderNamePolicy.isAllowed("  android aicore  "))
     }
 
+    @Test fun historyBudgetReservesOutputBeforeProjection() {
+        assertEquals(3840, AICoreProvider.inputBudget(4096, 256))
+        assertEquals(768, AICoreProvider.inputBudget(1024, 256))
+        assertEquals(3999, AICoreProvider.inputBudget(8192, 1))
+        assertEquals(0, AICoreProvider.inputBudget(256, 256))
+        assertEquals(0, AICoreProvider.inputBudget(4096, Int.MAX_VALUE))
+        assertEquals(0, AICoreProvider.inputBudget(4096, -1))
+    }
+
     @Test fun budgetIncludesOutputAndDeviceLimit() {
         assertTrue(AICoreProvider.fitsBudget(3000, 256, 4096, 4096))
         assertTrue(AICoreProvider.fitsBudget(3840, 256, 4096, 4096))
