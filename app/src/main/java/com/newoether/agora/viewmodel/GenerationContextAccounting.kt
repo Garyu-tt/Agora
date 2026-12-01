@@ -11,8 +11,7 @@ internal class GenerationContextAccounting(
     private val toolDefinitions: GenerationToolDefinitionSource,
 ) {
     private fun definitions(config: GenerationConfig, context: GenerationContext) =
-        if (config.lowContextModeEnabled) toolDefinitions.minimalDefinitions(context)
-        else toolDefinitions.definitions(context)
+        toolDefinitions.definitionsFor(config, context)
 
     fun fixedContextTokenCost(config: GenerationConfig, context: GenerationContext): Int =
         ContextTokenEstimator.forModel(
