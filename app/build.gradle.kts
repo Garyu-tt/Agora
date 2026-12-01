@@ -75,7 +75,12 @@ android {
             }
         }
         release {
-            signingConfig = releaseSigning
+            // Opt-in preview APK can coexist with upstream Agora; use the debug key.
+            if (providers.gradleProperty("gminiPreview").orNull == "true") {
+                applicationIdSuffix = ".gminidot"
+                versionNameSuffix = "-gmini-preview"
+            }
+            signingConfig = if (providers.gradleProperty("gminiPreview").orNull == "true") signingConfigs.getByName("debug") else releaseSigning
             // R8 shrinks and optimizes release code; keep rules live in proguard-rules.pro.
             isMinifyEnabled = true
             proguardFiles(
@@ -179,6 +184,8 @@ dependencies {
     implementation(project(":core:presentation"))
     implementation(project(":data:database"))
     implementation(project(":provider:cloud"))
+    // Experimental on-device Gemini Nano provider (AICore Developer Preview).
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // On-device speech recognition. Prebuilt, git-ignored like jniLibs; fetch it from
     // https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar
     // SHA-256 7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4 (ONNX Runtime 1.28.2, static).

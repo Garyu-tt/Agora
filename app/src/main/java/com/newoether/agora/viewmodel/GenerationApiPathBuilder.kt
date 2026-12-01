@@ -39,6 +39,16 @@ internal fun interface GenerationToolDefinitionSource {
         definitions(context)
 }
 
+/** R01 AICore supports plain text only. Keep accounting and dispatch on the same schema set. */
+internal fun GenerationToolDefinitionSource.definitionsFor(
+    config: GenerationConfig,
+    context: GenerationContext,
+): List<ToolDefinition> = when {
+    config.providerName == com.newoether.agora.api.aicore.AICoreProvider.PROVIDER_NAME -> emptyList()
+    config.lowContextModeEnabled -> minimalDefinitions(context)
+    else -> definitions(context)
+}
+
 /**
  * Builds one immutable Provider request path from durable Room state.
  *
@@ -56,11 +66,7 @@ internal class GenerationApiPathBuilder(
     suspend fun build(request: GenerationApiPathRequest): GenerationApiPath =
         withContext(Dispatchers.Default) {
             val config = request.config
-            val definitions = if (config.lowContextModeEnabled) {
-                toolDefinitions.minimalDefinitions(request.context)
-            } else {
-                toolDefinitions.definitions(request.context)
-            }
+            val definitions = toolDefinitions.definitionsFor(config, request.context)
             val includeAssistantReasoning =
                 config.replayReasoningInHistory || (
                     !config.responsesApiEnabled &&

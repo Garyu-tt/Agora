@@ -32,6 +32,45 @@ import org.junit.Test
 
 class GenerationApiPathBuilderTest {
     @Test
+    fun `AICore text-only policy never reads tool catalog and shares accounting`() = runTest {
+        val repository = mockk<ConversationRepository>(relaxed = true)
+        var reads = 0
+        val source = GenerationToolDefinitionSource {
+            reads++
+            listOf(toolDefinition())
+        }
+        val config = generationConfig(com.newoether.agora.api.aicore.AICoreProvider.PROVIDER_NAME)
+        val context = GenerationContext()
+        val user = message("user", null, 0, Participant.USER)
+        val builder = GenerationApiPathBuilder(
+            conversations = repository,
+            generationErrorFormatter = { it },
+            toolDefinitions = source,
+        )
+        val path = builder.build(
+            GenerationApiPathRequest(
+                parentId = user.id,
+                conversationId = "conversation",
+                config = config,
+                context = context,
+                loadedMessages = listOf(user),
+            ),
+        )
+        assertTrue(path.providerConfig.tools.orEmpty().isEmpty())
+        assertEquals(
+            config.maxContextWindow -
+                GenerationContextAccounting(source).fixedContextTokenCost(config, context),
+            path.providerConfig.maxContextWindow,
+        )
+        assertEquals(0, reads)
+        assertEquals(
+            listOf(toolDefinition()),
+            source.definitionsFor(generationConfig(Constants.PROVIDER_OPENAI), context),
+        )
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun `caller snapshot produces compact-bounded path and exact provider config`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
         val builder = GenerationApiPathBuilder(

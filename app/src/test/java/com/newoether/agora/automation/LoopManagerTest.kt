@@ -86,6 +86,29 @@ class LoopManagerTest {
     }
 
     @Test
+    fun managedHeartbeatPersistsCheckpointAndSchedulesShortFollowup() = runTest {
+        val initial = GminiLoopProtocol.State("Improve one test")
+        stored.value = loop(maxCycles = 5).copy(
+            prompt = GminiLoopProtocol.encode(initial),
+            intervalMs = 600_000L,
+        )
+        coEvery {
+            engine.runOnceWithAutomationGuardsHeld(
+                "conversation", GminiLoopProtocol.prompt(initial), "OpenAI:model", null, true, any(), "loop",
+            )
+        } returns TaskExecutionEngine.Result.Success(
+            "model-message", """{"checkpoint":"inspected","next":"write test","again":true}""",
+        )
+        assertTrue(manager().executeByConversationId("conversation") is LoopManager.ExecutionResult.Finished)
+        assertEquals(1, stored.value!!.cycleCount)
+        assertEquals(now + LoopPolicy.MIN_INTERVAL_MS, stored.value!!.nextFireAt)
+        val checkpoint = GminiLoopProtocol.decode(stored.value!!.prompt)!!
+        assertEquals(initial.goal, checkpoint.goal)
+        assertEquals("write test", checkpoint.next)
+        assertEquals(1, checkpoint.burst)
+    }
+
+    @Test
     fun successfulCycleAdvancesAndSchedulesFromCompletionTime() = runTest {
         stored.value = loop(maxCycles = 2, revision = 3L)
         coEvery {

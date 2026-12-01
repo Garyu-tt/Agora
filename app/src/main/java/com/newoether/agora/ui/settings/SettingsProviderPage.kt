@@ -12,6 +12,10 @@ import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
+import com.newoether.agora.api.aicore.AICoreProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -291,6 +295,43 @@ private fun ProviderListPage(
                     }
                 }
             }
+
+            // Explicit discovery only: this system provider has no remote endpoint or API key.
+            val aicoreScope = rememberCoroutineScope()
+            var aicoreChecking by remember { mutableStateOf(false) }
+            var aicoreCheckedCount by remember { mutableStateOf<Int?>(null) }
+            val aicoreCatalog by viewModel.settings.availableModels.collectAsState()
+            val aicoreCount = aicoreCheckedCount
+                ?: aicoreCatalog[AICoreProvider.PROVIDER_NAME].orEmpty().size
+            SettingsGroup(title = AICoreProvider.PROVIDER_NAME, items = listOf {
+                SettingsItem(
+                    headlineContent = { Text("Gemini Nano · Preview Full") },
+                    supportingContent = {
+                        Text(if (aicoreCount > 0)
+                            stringResource(R.string.provider_local_models_summary, aicoreCount)
+                        else stringResource(R.string.not_configured))
+                    },
+                    leadingContent = { Icon(LocalModelIcon, null) },
+                    trailingContent = {
+                        if (aicoreChecking) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        else Icon(Icons.Rounded.Refresh, null)
+                    },
+                    modifier = Modifier.clickable(enabled = !aicoreChecking) {
+                        aicoreChecking = true
+                        aicoreScope.launch {
+                            try {
+                                aicoreCheckedCount = viewModel.fetchModelsForProvider(AICoreProvider.PROVIDER_NAME).size
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                aicoreCheckedCount = 0
+                            } finally {
+                                aicoreChecking = false
+                            }
+                        }
+                    },
+                )
+            })
 
             val localConfigured = localChatModels.isNotEmpty()
             SettingsGroup(title = stringResource(R.string.local_models_title), items = listOf {
