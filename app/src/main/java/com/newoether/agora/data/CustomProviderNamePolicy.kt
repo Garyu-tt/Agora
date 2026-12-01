@@ -28,6 +28,7 @@ internal object CustomProviderNamePolicy {
         Constants.PROVIDER_OPEN_ROUTER,
         Constants.PROVIDER_OPENCODE_GO,
         Constants.PROVIDER_LOCAL,
+        com.newoether.agora.api.aicore.AICoreProvider.PROVIDER_NAME,
     )
 
     fun isAllowed(name: String): Boolean {
