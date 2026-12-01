@@ -34,6 +34,8 @@ actual model and status on the target Pixel before acceptance.
 - [ ] Run tests: `./gradlew :app:testFdroidDebugUnitTest --tests '*AICoreProviderTest'`.
 - [ ] Verify actual model identity, status, token limit and local text generation
   on Pixel 9 with the developer preview enabled.
+- [x] Register the provider with credential-free configuration and reserve its name.
+- [x] Validate thinking and system instruction availability before generating.
 - [ ] Integrate provider/model discovery and settings with the existing registry,
   model capabilities and tool admission. Do not classify AICore as a remote
   provider requiring an API key or a URL. No user-visible selection in this slice.
