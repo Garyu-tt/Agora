@@ -2,6 +2,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.DebugProvider
+import com.newoether.agora.api.aicore.AICoreProvider
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.ModelFetchEmptyResultException
 import com.newoether.agora.api.ModelFetchTimeoutException
@@ -116,7 +117,7 @@ internal fun providerConfigurationIsValid(
     !registered -> false
     accountSignedIn != null -> accountSignedIn
     providerName == DebugProvider.PROVIDER_NAME -> debugProviderEnabled
-    providerName == Constants.PROVIDER_LOCAL -> true
+    providerName == Constants.PROVIDER_LOCAL || providerName == AICoreProvider.PROVIDER_NAME -> true
     !builtIn || providerName == Constants.PROVIDER_OLLAMA -> !effectiveBaseUrl.isNullOrBlank()
     else -> activeKey.isNotBlank()
 }
@@ -150,6 +151,7 @@ class ProviderRegistry(
         Constants.PROVIDER_OLLAMA to OllamaProvider(),
         Constants.PROVIDER_OPEN_ROUTER to OpenRouterProvider(),
         Constants.PROVIDER_OPENCODE_GO to OpenCodeGoProvider(appVersion),
+        AICoreProvider.PROVIDER_NAME to AICoreProvider(),
         Constants.PROVIDER_LOCAL to localProvider
     )
 
@@ -220,6 +222,7 @@ class ProviderRegistry(
 
     fun providerForModel(modelId: String): String {
         if (modelId == DebugProvider.MODEL_ID) return DebugProvider.PROVIDER_NAME
+        if (modelId == AICoreProvider.MODEL_ID || modelId == "${AICoreProvider.PROVIDER_NAME}:${AICoreProvider.MODEL_ID}") return AICoreProvider.PROVIDER_NAME
         // Custom model IDs carry the provider's immutable ID. Resolve it to the mutable display
         // name only at the live connection boundary; renaming can no longer reclassify the model.
         if (modelId.contains(":")) {
