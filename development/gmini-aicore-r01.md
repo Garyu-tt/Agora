@@ -14,7 +14,7 @@ actual model and status on the target Pixel before acceptance.
   account credential, cloud fallback or remote request is initiated by this adapter.
 - Input is counted using the SDK. The sum of input and output must fit the
   smaller of the device token limit, caller budget and 4096-token R01 cap.
-  Default output is 256 tokens; callers may request a smaller output.
+  Ordinary Agora generation uses a 256-token output reservation for this preview; direct adapter callers may request a different valid output limit. The input history budget reserves this output before projection, and actual SDK token count is still checked.
 - One AICore request at a time. Resources are released on completion and
   cancellation is propagated. Only a natural terminal stop with nonblank
   text is published as success; truncated or unknown terminal responses fail.
@@ -36,7 +36,9 @@ actual model and status on the target Pixel before acceptance.
   on Pixel 9 with the developer preview enabled.
 - [x] Register the provider with credential-free configuration and reserve its name.
 - [x] Validate thinking and system instruction availability before generating.
-- [ ] Integrate provider/model discovery and settings with the existing registry,
+- [x] Add explicit model discovery in Settings and shared request admission limits.
+- [x] Avoid sending unsupported tool schemas and prevent external image transcription for Nano turns.
+- [ ] Qualify provider/model discovery and settings with the existing registry,
   model capabilities and tool admission. Do not classify AICore as a remote
   provider requiring an API key or a URL. No user-visible selection in this slice.
 - [ ] Implement separately reviewed tool bridge and compact autonomous cycles
@@ -50,3 +52,6 @@ References:
 - https://developers.google.com/ml-kit/genai/prompt/android/get-started
 - https://developers.google.com/ml-kit/genai/prompt/android/select-model
 - https://developers.google.com/android/reference/kotlin/com/google/mlkit/genai/prompt/GenerativeModel
+
+## Build status
+GitHub Actions has returned no workflow runs for the R01 branch; the APK remains unbuilt. The source changes are not runtime acceptance evidence. The preview build is opt-in with `./gradlew assembleFdroidRelease -PgminiPreview=true` after the standard native dependency preparation.
