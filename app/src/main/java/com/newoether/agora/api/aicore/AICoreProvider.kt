@@ -65,8 +65,9 @@ class AICoreProvider : LlmProvider {
             require(config.topP == null && config.frequencyPenalty == null &&
                 config.presencePenalty == null) { "Unsupported AICore sampling control" }
             val outputLimit = config.maxTokens ?: DEFAULT_OUTPUT_TOKENS
-            require(outputLimit in 1..4096) { "Invalid AICore output limit" }
-            val input = config.copy(maxContextWindow = minOf(config.maxContextWindow, CONTEXT_BUDGET))
+            val inputBudget = inputBudget(config.maxContextWindow, outputLimit)
+            require(inputBudget > 0) { "AICore output reservation leaves no room for input" }
+            val input = config.copy(maxContextWindow = inputBudget)
                 .resolveRequest(messages)
             val turns = input.messages.filter { it.participant != Participant.ERROR }
             require(turns.isNotEmpty() && turns.last().participant == Participant.USER) {
@@ -145,6 +146,13 @@ class AICoreProvider : LlmProvider {
         internal const val DEFAULT_OUTPUT_TOKENS = 256
         internal const val MAX_INPUT_TOKENS_EXCLUSIVE = 4000
         private val inferenceLock = Mutex()
+
+        // Reserve output before the shared context resolver trims old messages.
+        internal fun inputBudget(configuredLimit: Int, output: Int): Int {
+            if (configuredLimit <= 0 || output <= 0) return 0
+            return minOf(MAX_INPUT_TOKENS_EXCLUSIVE - 1,
+                minOf(configuredLimit, CONTEXT_BUDGET) - output).coerceAtLeast(0)
+        }
 
         internal fun fitsBudget(input: Int, output: Int, modelLimit: Int, configuredLimit: Int): Boolean =
             input in 1 until MAX_INPUT_TOKENS_EXCLUSIVE && output > 0 && modelLimit > 0 && configuredLimit > 0 &&
