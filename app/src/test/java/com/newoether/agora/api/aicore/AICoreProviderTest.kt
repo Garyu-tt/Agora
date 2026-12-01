@@ -13,7 +13,8 @@ class AICoreProviderTest {
         assertFalse(AICoreProvider.fitsBudget(3841, 256, 4096, 4096))
         assertFalse(AICoreProvider.fitsBudget(3000, 256, 3200, 4096))
         assertFalse(AICoreProvider.fitsBudget(3000, 256, 4096, 3200))
-        assertFalse(AICoreProvider.fitsBudget(4000, 1, 8192, 8192))
+        assertTrue(AICoreProvider.fitsBudget(4095, 1, 8192, 8192))
+        assertFalse(AICoreProvider.fitsBudget(4096, 1, 8192, 8192))
         assertFalse(AICoreProvider.fitsBudget(Int.MAX_VALUE, Int.MAX_VALUE, 4096, 4096))
         assertFalse(AICoreProvider.fitsBudget(0, 256, 4096, 4096))
     }
