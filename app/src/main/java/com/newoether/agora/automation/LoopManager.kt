@@ -112,6 +112,9 @@ class LoopManager(
     ): StartResult {
         if (conversationId.isBlank()) return StartResult.Invalid("conversationId must not be blank")
         LoopPolicy.validate(intervalMs, maxCycles)?.let { return StartResult.Invalid(it) }
+        if (GminiLoopProtocol.isManaged(prompt?.trim()) && GminiLoopProtocol.decode(prompt?.trim()) == null) {
+            return StartResult.Invalid("Invalid GMINI/1 checkpoint state")
+        }
 
         return stateMutex.withLock {
             if (conversationRepository.getConversation(conversationId) == null) {
@@ -276,11 +279,15 @@ class LoopManager(
             taskRepository.getLoop(conversationId).first()
         )
 
+        val managed = GminiLoopProtocol.isManaged(claimed.prompt)
+        val checkpoint = GminiLoopProtocol.decode(claimed.prompt)
         _runningConversationIds.update { it + conversationId }
         val generationResult = try {
-            engine.runOnceWithAutomationGuardsHeld(
+            if (managed && checkpoint == null) {
+                TaskExecutionEngine.Result.Failure("Invalid GMINI/1 checkpoint state")
+            } else engine.runOnceWithAutomationGuardsHeld(
                 conversationId = conversationId,
-                userText = LoopPolicy.promptForExecution(claimed.prompt),
+                userText = checkpoint?.let(GminiLoopProtocol::prompt) ?: LoopPolicy.promptForExecution(claimed.prompt),
                 modelId = conversation.modelId,
                 systemPromptOverride = null,
                 foregroundServiceManagedExternally = true,
@@ -306,10 +313,18 @@ class LoopManager(
                 return@withLock null
             }
 
-            val next = if (latest.active) {
-                latest.copy(nextFireAt = LoopPolicy.nextFireAt(clock(), latest.intervalMs))
+            val advance = checkpoint?.let {
+                GminiLoopProtocol.advance(it, (generationResult as? TaskExecutionEngine.Result.Success)?.text, latest.intervalMs)
+            }
+            val next = if (managed && checkpoint == null) {
+                latest.copy(active = false, nextFireAt = 0L)
             } else {
-                latest
+                latest.copy(
+                    prompt = advance?.let { GminiLoopProtocol.encode(it.state) } ?: latest.prompt,
+                    nextFireAt = if (latest.active) {
+                        LoopPolicy.nextFireAt(clock(), advance?.delayMs ?: latest.intervalMs)
+                    } else latest.nextFireAt,
+                )
             }
             if (next != latest) taskRepository.upsertLoop(next)
             next
