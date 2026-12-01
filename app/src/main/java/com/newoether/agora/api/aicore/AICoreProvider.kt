@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 class AICoreProvider : LlmProvider {
     override val name = PROVIDER_NAME
     override val defaultBaseUrl = ""
+    override val nativeTextParsingAuthoritative = true
 
     private fun client() = Generation.getClient(generationConfig {
         modelConfig = modelConfig {
@@ -142,10 +143,11 @@ class AICoreProvider : LlmProvider {
         const val MODEL_ID = "aicore-preview-full"
         internal const val CONTEXT_BUDGET = 4096
         internal const val DEFAULT_OUTPUT_TOKENS = 256
+        internal const val MAX_INPUT_TOKENS_EXCLUSIVE = 4000
         private val inferenceLock = Mutex()
 
         internal fun fitsBudget(input: Int, output: Int, modelLimit: Int, configuredLimit: Int): Boolean =
-            input > 0 && output > 0 && modelLimit > 0 && configuredLimit > 0 &&
+            input in 1 until MAX_INPUT_TOKENS_EXCLUSIVE && output > 0 && modelLimit > 0 && configuredLimit > 0 &&
                 input.toLong() + output <= minOf(
                     modelLimit, configuredLimit, CONTEXT_BUDGET
                 ).toLong()
