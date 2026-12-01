@@ -2,13 +2,16 @@ name: Build APK
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'gmini/r01-aicore-provider']
   pull_request:
     branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  GMINI_PREVIEW: ${{ github.ref == 'refs/heads/gmini/r01-aicore-provider' || github.head_ref == 'gmini/r01-aicore-provider' }}
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -88,7 +91,7 @@ jobs:
           packages: "platform-tools ndk;28.2.13676358"
 
       - name: Restore signing key
-        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        if: ${{ env.KEYSTORE_BASE64 != '' && env.GMINI_PREVIEW != 'true' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -116,7 +119,7 @@ jobs:
       - name: Build F-Droid Release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleFdroidRelease
+          ./gradlew assembleFdroidRelease -PgminiPreview="$GMINI_PREVIEW"
 
       - name: Verify PRoot runtime packaging
         run: |
