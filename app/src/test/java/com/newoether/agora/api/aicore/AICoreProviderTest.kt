@@ -5,8 +5,18 @@ import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.StreamEvent
 import org.junit.Assert.*
 import org.junit.Test
+import com.newoether.agora.data.CustomProviderNamePolicy
+import com.newoether.agora.viewmodel.providerConfigurationIsValid
 
 class AICoreProviderTest {
+    @Test fun localProviderRequiresRegistrationButNotCredentials() {
+        val name = AICoreProvider.PROVIDER_NAME
+        assertTrue(providerConfigurationIsValid(name, "", true, true, null))
+        assertFalse(providerConfigurationIsValid(name, "", false, true, null))
+        assertFalse(CustomProviderNamePolicy.isAllowed(name))
+        assertFalse(CustomProviderNamePolicy.isAllowed("  android aicore  "))
+    }
+
     @Test fun budgetIncludesOutputAndDeviceLimit() {
         assertTrue(AICoreProvider.fitsBudget(3000, 256, 4096, 4096))
         assertTrue(AICoreProvider.fitsBudget(3840, 256, 4096, 4096))
