@@ -57,7 +57,7 @@ class AICoreProvider : LlmProvider {
         config: ProviderConfig,
     ): Flow<StreamEvent> = flow {
         val outcome = try {
-            require(config.modelId == MODEL_ID) { "Unknown AICore model configuration" }
+            require(config.modelId == MODEL_ID || config.modelId == "$PROVIDER_NAME:$MODEL_ID") { "Unknown AICore model configuration" }
             require(config.tools.isNullOrEmpty()) { "AICore R01 supports text only; disable tools" }
             require(!config.codeExecutionEnabled && !config.googleSearchEnabled &&
                 !config.openAiWebSearchEnabled) { "AICore R01 does not support hosted tools" }
@@ -76,7 +76,7 @@ class AICoreProvider : LlmProvider {
                     it.id.startsWith(ModelConstants.RESULT_MSG_PREFIX) ||
                     it.toolCall != null || it.segments.orEmpty().any { segment -> segment.type == "tool" }
             }) { "AICore R01 cannot replay tool history" }
-            require(!config.includeImages || turns.none { it.images.isNotEmpty() }) {
+            require(!config.includeImages || turns.none { it.images.isNotEmpty() || it.imageArtifacts.isNotEmpty() }) {
                 "AICore R01 cannot send image attachments"
             }
             val contents = turns.map { turn ->
@@ -93,6 +93,12 @@ class AICoreProvider : LlmProvider {
                             "AICore preview FULL is not ready (status $status). Check AICore and finish the model download."
                         ))
                     } else {
+                        require(!config.thinkingEnabled || model.isThinkingModeAvailable()) {
+                            "Thinking is not supported by the selected AICore model"
+                        }
+                        require(input.systemPrompt.isNullOrBlank() || model.isSystemPromptAvailable()) {
+                            "System instructions are not supported by the selected AICore model"
+                        }
                         val request = GenerateContentRequest.Builder(contents).apply {
                             candidateCount = 1
                             maxOutputTokens = outputLimit
@@ -140,7 +146,7 @@ class AICoreProvider : LlmProvider {
 
         internal fun fitsBudget(input: Int, output: Int, modelLimit: Int, configuredLimit: Int): Boolean =
             input > 0 && output > 0 && modelLimit > 0 && configuredLimit > 0 &&
-                input < 4000 && input.toLong() + output <= minOf(
+                input.toLong() + output <= minOf(
                     modelLimit, configuredLimit, CONTEXT_BUDGET
                 ).toLong()
 
